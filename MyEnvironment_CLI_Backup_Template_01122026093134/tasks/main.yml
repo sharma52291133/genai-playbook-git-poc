@@ -1,1 +1,34 @@
-This is yaml
+- name: Perform CLI Backup
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Ensure backup directory exists
+      ansible.builtin.file:
+        path: '{{ backup_path }}'
+        state: directory
+        mode: '0755'
+      register: create_backup_dir
+
+    - name: Execute backup command
+      ansible.builtin.command: '{{ backup_command }}'
+      args:
+        chdir: '{{ source_directory }}'
+      register: cli_backup_output
+      when: create_backup_dir.changed or create_backup_dir.skipped
+
+    - name: Check backup status
+      ansible.builtin.set_fact:
+        backup_status: 'SUCCESS'
+        response_message: 'CLI backup completed successfully. Output: {{ cli_backup_output.stdout }}'
+      when: cli_backup_output.rc == 0
+
+    - name: Handle backup failure
+      ansible.builtin.set_fact:
+        backup_status: 'FAILED'
+        response_message: 'CLI backup failed. Error: {{ cli_backup_output.stderr }}'
+        status_code: 2
+      when: cli_backup_output.rc != 0
+
+    - name: Display backup result
+      ansible.builtin.debug:
+        msg: '{{ response_message }}'
