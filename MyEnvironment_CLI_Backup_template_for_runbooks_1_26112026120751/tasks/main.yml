@@ -1,1 +1,47 @@
-This is yaml
+- name: Verify if the service exists
+  win_shell: '(Get-Service -Name '{{ service_name }}').Name'
+  register: check_service
+  failed_when: check_service.rc != 0 and 'Cannot find any service' not in check_service.stderr
+
+- name: Set error message if service not found
+  set_fact:
+    response_message: 'Unable to check the service status for '{{ service_name }}' due to the following error: {{ check_service.stderr }}'
+    status_code: 2
+  when: check_service.rc != 0
+
+- name: Check current service status
+  win_shell: '(Get-Service -Name '{{ service_name }}').Status'
+  when: check_service.rc == 0
+  register: check_status
+
+- name: Set success message if service is already running
+  set_fact:
+    response_message: 'The service '{{ service_name }}' is already running. Current status: {{ check_status.stdout }}. There is no need to restart.'
+  when: ''Running' in check_status.stdout'
+
+- name: Start service if it is stopped
+  win_shell: Start-Service -Name '{{ service_name }}'
+  when:
+    - check_service.rc == 0
+    - ''Stopped' in check_status.stdout'
+  register: start_service
+
+- name: Recheck service status after starting
+  win_shell: '(Get-Service -Name '{{ service_name }}').Status'
+  when: start_service is not skipped
+  register: recheck_status
+
+- name: Set success message if service started successfully
+  set_fact:
+    response_message: 'The service '{{ service_name }}' was started successfully. Current status: {{ recheck_status.stdout }}.'
+  when: ''Running' in recheck_status.stdout'
+
+- name: Set error message if service failed to start
+  set_fact:
+    response_message: 'Unable to restart the service '{{ service_name }}'. Error: {{ start_service.stderr }}'
+    status_code: 2
+  when: start_service.failed
+
+- name: Output response message
+  debug:
+    msg: '{{ response_message }}'
