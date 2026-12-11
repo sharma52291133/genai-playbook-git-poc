@@ -1,1 +1,40 @@
-This is yaml
+- name: Perform a basic backup
+  hosts: all
+  gather_facts: no
+  tasks:
+    - name: Create backup directory if it does not exist
+      ansible.builtin.file:
+        path: '{{ backup_destination_path }}'
+        state: directory
+        mode: '0755'
+      register: create_dir_result
+
+    - name: Set error message if backup directory creation failed
+      set_fact:
+        response_message: 'Failed to create backup directory '{{ backup_destination_path }}': {{ create_dir_result.msg | default('Unknown error') }}'
+        status_code: 2
+      when: create_dir_result.failed
+
+    - name: Create a compressed archive of the source directory
+      ansible.builtin.archive:
+        path: '{{ source_directory_path }}'
+        dest: '{{ backup_destination_path }}/{{ backup_file_name }}.tar.gz'
+        format: gz
+      register: backup_result
+      when: not create_dir_result.failed
+
+    - name: Set success message if backup completed successfully
+      set_fact:
+        response_message: 'Backup of '{{ source_directory_path }}' completed successfully to '{{ backup_destination_path }}'/{{ backup_file_name }}.tar.gz'. '
+        status_code: 0
+      when: backup_result.changed
+
+    - name: Set error message if backup failed
+      set_fact:
+        response_message: 'Backup of '{{ source_directory_path }}' failed: {{ backup_result.msg | default('Unknown error') }}'
+        status_code: 2
+      when: backup_result.failed
+
+    - name: Output response message
+      debug:
+        msg: '{{ response_message }}'
