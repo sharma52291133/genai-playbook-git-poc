@@ -1,1 +1,32 @@
-This is yaml
+- name: Create backup directory
+  ansible.builtin.file:
+    path: '{{ backup_path }}'
+    state: directory
+    mode: '0755'
+
+- name: Copy files to backup location
+  ansible.builtin.copy:
+    src: '{{ source_path }}'
+    dest: '{{ backup_path }}'
+    remote_src: yes
+
+- name: Verify backup
+  ansible.builtin.command: ls -l {{ backup_path }}
+  register: backup_verification
+  changed_when: false
+
+- name: Set success message if backup verified
+  set_fact:
+    response_message: 'Backup of {{ source_path }} to {{ backup_path }} completed successfully. Verification: {{ backup_verification.stdout }}'
+    status_code: 0
+  when: backup_verification.rc == 0
+
+- name: Set error message if backup failed
+  set_fact:
+    response_message: 'Backup of {{ source_path }} to {{ backup_path }} failed. Error: {{ backup_verification.stderr }}'
+    status_code: 2
+  when: backup_verification.rc != 0
+
+- name: Output response message
+  debug:
+    msg: '{{ response_message }}'
