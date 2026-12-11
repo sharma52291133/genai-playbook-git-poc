@@ -29,4 +29,4 @@
 
     - name: Output response message
       debug:
-        msg: '{{ response_message }}'
+        msg: '{{ response_message }} the playbook update code'
