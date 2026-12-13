@@ -1,1 +1,37 @@
-This is yaml
+- name: Simulate CLI Backup Operation
+  tasks:
+    - name: Create backup directory if it does not exist
+      ansible.builtin.file:
+        path: '{{ backup_path }}'
+        state: directory
+        mode: '0755'
+      register: create_dir_result
+      ignore_errors: true
+
+    - name: Set error message if directory creation failed
+      set_fact:
+        response_message: 'Failed to create backup directory {{ backup_path }}: {{ create_dir_result.msg | default('Unknown error') }}'
+        status_code: 2
+      when: create_dir_result.failed
+
+    - name: Simulate backup command
+      ansible.builtin.command: 'echo 'Backup data for {{ inventory_hostname }}' > {{ backup_path }}/backup_{{ inventory_hostname }}_{{ ansible_date_time.iso8601_basic_short }}.log'
+      register: backup_command_result
+      when: not create_dir_result.failed
+      ignore_errors: true
+
+    - name: Set success message if backup command succeeded
+      set_fact:
+        response_message: 'CLI backup for {{ inventory_hostname }} completed successfully to {{ backup_path }}. Output: {{ backup_command_result.stdout | default('No output') }}'
+        status_code: 0
+      when: backup_command_result.rc == 0
+
+    - name: Set error message if backup command failed
+      set_fact:
+        response_message: 'CLI backup for {{ inventory_hostname }} failed. Error: {{ backup_command_result.stderr | default('Unknown error') }}'
+        status_code: 2
+      when: backup_command_result.failed
+
+    - name: Output response message
+      ansible.builtin.debug:
+        msg: '{{ response_message }}'
