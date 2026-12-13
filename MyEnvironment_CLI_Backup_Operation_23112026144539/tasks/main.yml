@@ -34,4 +34,4 @@
 
     - name: Output response message
       ansible.builtin.debug:
-        msg: '{{ response_message }} update the code'
+        msg: '{{ response_message }}'
