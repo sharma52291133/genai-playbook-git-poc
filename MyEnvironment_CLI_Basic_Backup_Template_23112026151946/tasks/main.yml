@@ -1,1 +1,24 @@
-This is yaml
+- name: Perform CLI Basic Backup
+  hosts: all
+  gather_facts: no
+  tasks:
+    - name: Execute backup command
+      ansible.builtin.command: '{{ backup_command }}'
+      register: backup_result
+      ignore_errors: yes
+
+    - name: Check backup result
+      ansible.builtin.set_fact:
+        response_message: 'Backup operation failed for {{ inventory_hostname }}. Error: {{ backup_result.stderr | default('Unknown error') }}'
+        status_code: 2
+      when: backup_result.failed
+
+    - name: Set success message if backup successful
+      ansible.builtin.set_fact:
+        response_message: 'Backup operation completed successfully for {{ inventory_hostname }}. Output: {{ backup_result.stdout | default('No output') }}'
+        status_code: 0
+      when: not backup_result.failed
+
+    - name: Display backup status
+      ansible.builtin.debug:
+        msg: '{{ response_message }}'
