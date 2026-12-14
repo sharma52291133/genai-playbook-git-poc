@@ -1,1 +1,31 @@
-This is yaml
+- name: CLI Backup Template
+  hosts: all
+  gather_facts: no
+  tasks:
+    - name: Display a message for CLI backup
+      ansible.builtin.debug:
+        msg: 'Starting CLI backup process for {{ backup_target }}'
+
+    - name: Simulate backup command
+      ansible.builtin.shell: 'echo 'Performing backup of {{ backup_target }} to {{ backup_location }}''
+      register: backup_result
+
+    - name: Display backup result
+      ansible.builtin.debug:
+        msg: 'Backup result: {{ backup_result.stdout }}'
+
+    - name: Set success message
+      ansible.builtin.set_fact:
+        response_message: 'CLI backup for {{ backup_target }} completed successfully.'
+        status_code: 0
+      when: backup_result.rc == 0
+
+    - name: Set failure message
+      ansible.builtin.set_fact:
+        response_message: 'CLI backup for {{ backup_target }} failed. Error: {{ backup_result.stderr }}'
+        status_code: 2
+      when: backup_result.rc != 0
+
+    - name: Output final response message
+      ansible.builtin.debug:
+        msg: '{{ response_message }}'
